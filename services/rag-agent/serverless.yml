@@ -1,0 +1,48 @@
+service: rag-agent-service
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs18.x
+  region: ${env:AWS_REGION, 'us-east-1'}
+  stage: ${opt:stage, 'dev'}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - bedrock:InvokeAgent
+            - bedrock:InvokeModel
+          Resource: "*"
+        - Effect: Allow
+          Action:
+            - ssm:GetParameter
+          Resource:
+            - arn:aws:ssm:*:*:parameter/teadifyz/agent_id
+            - arn:aws:ssm:*:*:parameter/teadifyz/agent_alias_id
+  environment:
+    AGENT_ID: ${ssm:/teadifyz/agent_id}
+    AGENT_ALIAS_ID: ${ssm:/teadifyz/agent_alias_id}
+
+functions:
+  ragConnector:
+    handler: handlers/rag_connector_api.handler
+    timeout: 120
+    memorySize: 1024
+    environment:
+      AGENT_ID: ${ssm:/teadifyz/agent_id}
+      AGENT_ALIAS_ID: ${ssm:/teadifyz/agent_alias_id}
+    events:
+      - http:
+          path: /rag-agent/query
+          method: post
+          cors: true
+
+plugins:
+  - serverless-offline
+
+custom:
+  serverless-offline:
+    httpPort: 3009
+
